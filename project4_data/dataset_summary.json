@@ -1,0 +1,54 @@
+{
+  "dataset_name": "CSE 185 Spot-It Tier 1/2 Custom Lab Dataset",
+  "raw_pair_photos": 24,
+  "total_labeled_icon_crops": 384,
+  "total_target_classes": 57,
+  "classes_present": 57,
+  "missing_classes_zero_count": [],
+  "low_count_classes_1_to_2": [],
+  "splits": {
+    "train": {
+      "crops": 224,
+      "photo_groups": 13,
+      "unique_classes": 57
+    },
+    "val": {
+      "crops": 48,
+      "photo_groups": 2,
+      "unique_classes": 31
+    },
+    "test": {
+      "crops": 112,
+      "photo_groups": 4,
+      "unique_classes": 45
+    }
+  },
+  "class_frequency": {
+    "min_present": 3,
+    "max": 10,
+    "mean": 6.74,
+    "median": 7.0
+  },
+  "preprocessing": {
+    "card_segmentation": "HSV white mask (saturation < 60, value > 120) to separate white cards from the light wood table + hole filling + distance-transform peaks for each card's center and radius (separates cards that touch)",
+    "icon_extraction": "Pixels darker than a smoothed local card-background estimate (> 30 gray levels) or saturated (> 60), inner-disk mask to drop the card-edge shadow, morphological dilation to merge icon parts, aspect-preserving white square padding",
+    "output_resolution": "224x224 RGB",
+    "normalization_mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "normalization_std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "split_strategy": "70/15/15 split over photo groups; photos that show the same physical card (identical 8-symbol set) are merged into one group via union-find",
+  "merged_photo_groups": [
+    "GROUP_2176_2178",
+    "GROUP_2181_2186",
+    "GROUP_2184_2185",
+    "GROUP_2187_2189_2190"
+  ]
+}
