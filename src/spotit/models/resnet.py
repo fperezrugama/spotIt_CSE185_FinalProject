@@ -75,6 +75,17 @@ class SpotItResNet18(nn.Module):
         # Update BatchNorm behavior after unfreezing.
         self.train(self.training)
 
+    def unfreeze_last_two_blocks(self):
+        """Train only layer3, layer4, and the classification head."""
+        # Reset all flags so the result is independent of earlier stages.
+        self.model.requires_grad_(False)
+        self.model.layer3.requires_grad_(True)
+        self.model.layer4.requires_grad_(True)
+        self.model.fc.requires_grad_(True)
+
+        # Refresh frozen BatchNorm behavior without changing the current mode.
+        self.train(self.training)
+
     def train(self, mode=True):
         """
         Keep BatchNorm layers in frozen portions of the
