@@ -27,6 +27,7 @@ from spotit_dataset import (
 
 from ..classes import get_idx_to_class
 from .cnn import CustomCNN
+from .cnn_v2 import CustomCNNV2
 from .resnet import SpotItResNet18
 
 
@@ -34,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[3]
 DATA = ROOT / "project4_data"
 SPLITS = DATA / "04_splits"
 CROPS = DATA / "03_icon_crops_by_class"
-INPUT_SIZES = {"cnn": 64, "resnet18": 224}
+INPUT_SIZES = {"cnn": 64, "cnn_v2": 64, "resnet18": 224}
 
 
 def parse_args(argv=None):
@@ -47,21 +48,65 @@ def parse_args(argv=None):
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", choices=("auto", "cuda", "mps", "cpu"), default="auto")
     parser.add_argument("--fine-tune", action="store_true", help="Train ResNet18 layer4 after the frozen stage.")
-    parser.add_argument("--fine-tune-learning-rate", type=float, default=0.0001)
-    parser.add_argument("--fine-tune-epochs", type=int, default=20)
+    parser.add_argument("--extended-fine-tune", action="store_true",
+                        help="Continue from the best layer4 checkpoint with layer3 and layer4.")
+    parser.add_argument("--lr-scheduler", action="store_true",
+                        help="Reduce learning rate when validation loss plateaus.")
+    parser.add_argument("--weight-decay", type=float, default=0.0)
+    parser.add_argument("--label-smoothing", type=float, default=0.0, help="Training loss only.")
+
+    # Delay defaults so explicitly supplied options cannot be silently ignored.
+    parser.add_argument("--input-size", type=int, choices=(64, 96, 128), help="CNN V2 only (default 64).")
+    parser.add_argument("--dropout", type=float, help="CNN V2 only (default 0.3).")
+    parser.add_argument("--fine-tune-learning-rate", type=float)
+    parser.add_argument("--fine-tune-epochs", type=int)
+    parser.add_argument("--extended-fine-tune-learning-rate", type=float)
+    parser.add_argument("--extended-fine-tune-epochs", type=int)
+    parser.add_argument("--scheduler-factor", type=float)
+    parser.add_argument("--scheduler-patience", type=int)
+    parser.add_argument("--min-learning-rate", type=float)
     args = parser.parse_args(argv)
 
-    for name in ("learning_rate", "fine_tune_learning_rate"):
-        rate = getattr(args, name)
-        if not math.isfinite(rate) or rate <= 0:
-            parser.error(f"--{name.replace('_', '-')} must be finite and positive.")
-    for name in ("batch_size", "epochs", "patience", "fine_tune_epochs"):
+    def scoped(name, default, enabled, requirement):
+        if getattr(args, name) is None:
+            setattr(args, name, default)
+        elif not enabled:
+            parser.error(f"--{name.replace('_', '-')} requires {requirement}.")
+
+    if args.fine_tune and args.model != "resnet18":
+        parser.error("--fine-tune requires --model resnet18.")
+    if args.extended_fine_tune and not args.fine_tune:
+        parser.error("--extended-fine-tune requires --fine-tune with resnet18.")
+    scoped("input_size", INPUT_SIZES[args.model], args.model == "cnn_v2", "--model cnn_v2")
+    scoped("dropout", 0.3, args.model == "cnn_v2", "--model cnn_v2")
+    scoped("fine_tune_learning_rate", 1e-4, args.fine_tune, "--fine-tune")
+    scoped("fine_tune_epochs", 20, args.fine_tune, "--fine-tune")
+    scoped("extended_fine_tune_learning_rate", 1e-5, args.extended_fine_tune, "--extended-fine-tune")
+    scoped("extended_fine_tune_epochs", 20, args.extended_fine_tune, "--extended-fine-tune")
+    scoped("scheduler_factor", 0.5, args.lr_scheduler, "--lr-scheduler")
+    scoped("scheduler_patience", 2, args.lr_scheduler, "--lr-scheduler")
+    scoped("min_learning_rate", 1e-6, args.lr_scheduler, "--lr-scheduler")
+
+    rates = [args.learning_rate]
+    if args.fine_tune:
+        rates.append(args.fine_tune_learning_rate)
+    if args.extended_fine_tune:
+        rates.append(args.extended_fine_tune_learning_rate)
+    if any(not math.isfinite(rate) or rate <= 0 for rate in rates):
+        parser.error("Stage learning rates must be finite and positive.")
+    if args.lr_scheduler and not 0 <= args.min_learning_rate <= min(rates):
+        parser.error("--min-learning-rate must be nonnegative and at most every active stage rate.")
+    if not 0 < args.scheduler_factor < 1 or args.scheduler_patience < 0:
+        parser.error("Scheduler factor must be in (0, 1) and scheduler patience must be nonnegative.")
+    if not math.isfinite(args.weight_decay) or args.weight_decay < 0:
+        parser.error("--weight-decay must be finite and nonnegative.")
+    if not 0 <= args.dropout <= 1 or not 0 <= args.label_smoothing <= 1:
+        parser.error("Dropout and label smoothing must be in [0, 1].")
+    for name in ("batch_size", "epochs", "patience", "fine_tune_epochs", "extended_fine_tune_epochs"):
         if getattr(args, name) < 1:
             parser.error(f"--{name.replace('_', '-')} must be at least 1.")
     if not 0 <= args.seed < 2**32:
         parser.error("--seed must be between 0 and 4294967295.")
-    if args.fine_tune and args.model != "resnet18":
-        parser.error("--fine-tune requires --model resnet18.")
     return args
 
 
@@ -220,11 +265,24 @@ def fit_stage(model, train_loader, val_loader, device, run_dir, configuration):
     """Fit one stage with a fresh Adam optimizer and select by validation loss."""
     stage = configuration["stage"]
     settings = configuration["training"]
+    configuration = {
+        **configuration,
+        "trainable_parameters": sum(p.numel() for p in model.parameters() if p.requires_grad),
+    }
     optimizer = torch.optim.Adam(
         (param for param in model.parameters() if param.requires_grad),
         lr=settings["learning_rate"],
+        weight_decay=settings.get("weight_decay", 0.0),
     )
-    criterion = nn.CrossEntropyLoss()
+    scheduler = None
+    if settings.get("lr_scheduler"):
+        scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+            optimizer, mode="min", factor=settings["scheduler_factor"],
+            patience=settings["scheduler_patience"], min_lr=settings["min_learning_rate"],
+            threshold=0.0, eps=0.0,
+        )
+    train_loss = nn.CrossEntropyLoss(label_smoothing=settings.get("label_smoothing", 0.0))
+    validation_loss = nn.CrossEntropyLoss()
     checkpoint_path = run_dir / f"{stage}.best.pt"
     history_path = run_dir / f"{stage}.history.json"
     history = {**configuration, "epochs": [], "best_epoch": None}
@@ -232,9 +290,16 @@ def fit_stage(model, train_loader, val_loader, device, run_dir, configuration):
     stale_epochs = 0
 
     for epoch in range(1, settings["epochs"] + 1):
-        train = train_epoch(model, train_loader, criterion, optimizer, device)
-        val = validate_epoch(model, val_loader, criterion, device)
-        history["epochs"].append({"epoch": epoch, "train": train, "validation": val})
+        rate = optimizer.param_groups[0]["lr"]
+        train = train_epoch(model, train_loader, train_loss, optimizer, device)
+        val = validate_epoch(model, val_loader, validation_loss, device)
+        if scheduler is not None:
+            scheduler.step(val["loss"])
+        next_rate = optimizer.param_groups[0]["lr"]
+        history["epochs"].append({
+            "epoch": epoch, "train": train, "validation": val,
+            "learning_rate": rate, "next_learning_rate": next_rate,
+        })
 
         if val["loss"] < best_loss:
             best_loss = val["loss"]
@@ -245,6 +310,8 @@ def fit_stage(model, train_loader, val_loader, device, run_dir, configuration):
                 **configuration,
                 "best_epoch": epoch,
                 "validation": val,
+                "learning_rate": rate,
+                "next_learning_rate": next_rate,
                 "model_state_dict": {
                     name: tensor.detach().cpu() for name, tensor in model.state_dict().items()
                 },
@@ -261,6 +328,7 @@ def fit_stage(model, train_loader, val_loader, device, run_dir, configuration):
         print(
             f"{stage} epoch {epoch}/{settings['epochs']} | "
             f"train loss {train['loss']:.4f}, accuracy {train['accuracy']:.2%} | "
+            f"lr {rate:g}, next lr {next_rate:g} | "
             f"val loss {val['loss']:.4f}, accuracy {val['accuracy']:.2%}",
             flush=True,
         )
@@ -283,7 +351,7 @@ def train(args):
         raise ValueError("Run the training command from the repository root.")
     device = select_device(args.device)
     seed_everything(args.seed)
-    input_size = INPUT_SIZES[args.model]
+    input_size = args.input_size
     train_data, val_data, class_mapping, dataset_metadata = development_datasets(input_size)
     generator = torch.Generator().manual_seed(args.seed)
     train_loader = DataLoader(train_data, batch_size=args.batch_size, shuffle=True, generator=generator)
@@ -294,6 +362,9 @@ def train(args):
     if pretrained:
         model = SpotItResNet18(num_classes=num_classes, pretrained=True, freeze_backbone=True)
         stage = "resnet18-frozen"
+    elif args.model == "cnn_v2":
+        model = CustomCNNV2(num_classes=num_classes, dropout=args.dropout)
+        stage = "cnn_v2"
     else:
         model = CustomCNN(num_classes=num_classes)
         stage = "cnn"
@@ -307,6 +378,13 @@ def train(args):
     settings = {
         "optimizer": "Adam",
         "loss": "cross_entropy",
+        "validation_loss": "cross_entropy",
+        "weight_decay": args.weight_decay,
+        "label_smoothing": args.label_smoothing,
+        "lr_scheduler": args.lr_scheduler,
+        "scheduler_factor": args.scheduler_factor,
+        "scheduler_patience": args.scheduler_patience,
+        "min_learning_rate": args.min_learning_rate,
         "selection_metric": "validation_loss",
         "learning_rate": args.learning_rate,
         "batch_size": args.batch_size,
@@ -317,6 +395,7 @@ def train(args):
     }
     configuration = {
         "architecture": type(model).__name__,
+        "dropout": None if pretrained else model.dropout.p,
         "num_classes": num_classes,
         "class_mapping": class_mapping,
         "input_shape": [3, input_size, input_size],
@@ -329,21 +408,25 @@ def train(args):
         "training": settings,
     }
     best = fit_stage(model, train_loader, val_loader, device, run_dir, configuration)
+    stages = []
     if args.fine_tune:
+        stages.append(("resnet18-layer4", model.unfreeze_last_block,
+                       args.fine_tune_learning_rate, args.fine_tune_epochs))
+    if args.extended_fine_tune:
+        stages.append(("resnet18-layer3-layer4", model.unfreeze_last_two_blocks,
+                       args.extended_fine_tune_learning_rate, args.extended_fine_tune_epochs))
+
+    for stage, unfreeze, rate, epochs in stages:
         checkpoint = torch.load(best, map_location="cpu", weights_only=True)
-        model.load_state_dict(checkpoint["model_state_dict"])
-        model.unfreeze_last_block()
+        model.load_state_dict(checkpoint["model_state_dict"], strict=True)
+        unfreeze()
         configuration = {
             **configuration,
-            "stage": "resnet18-layer4",
+            "stage": stage,
             "initialization": best.name,
-            "training": {
-                **settings,
-                "learning_rate": args.fine_tune_learning_rate,
-                "epochs": args.fine_tune_epochs,
-            },
+            "training": {**settings, "learning_rate": rate, "epochs": epochs},
         }
-        fit_stage(model, train_loader, val_loader, device, run_dir, configuration)
+        best = fit_stage(model, train_loader, val_loader, device, run_dir, configuration)
 
 
 def main():
