@@ -63,6 +63,52 @@ def group_photos_by_physical_card(df: pd.DataFrame) -> pd.Series:
     return photo_of_row.map(group_name)
 
 
+def choose_group_split(df: pd.DataFrame, seed: int, n_trials: int = 200_000,
+                       val_frac=(0.12, 0.20), test_frac=(0.12, 0.20)):
+    """Searches random group-level splits and keeps the one with the best class coverage.
+
+    With few photo groups, one random shuffle can leave validation with far fewer
+    classes than needed. Every candidate is still a whole-group split, so leakage
+    protection is unchanged. A candidate is valid only if train contains all
+    classes and val/test each hold 12-20% of the crops. Among valid candidates,
+    the best one has the most classes in its weaker eval split (val or test),
+    then the most classes in both, then the sizes closest to 70/15/15.
+    Deterministic for a given seed.
+    """
+    group_classes = {g: set(sub["label"]) for g, sub in df.groupby("group_id")}
+    group_sizes = df.groupby("group_id").size().to_dict()
+    all_classes = set(df["label"])
+    total = len(df)
+    groups = sorted(group_classes)
+    rng = random.Random(seed)
+
+    best_key, best = None, None
+    for _ in range(n_trials):
+        rng.shuffle(groups)
+        n_val = rng.randint(2, max(2, len(groups) // 4))
+        n_test = rng.randint(2, max(2, len(groups) // 4))
+        val, test, train = (groups[:n_val], groups[n_val:n_val + n_test],
+                            groups[n_val + n_test:])
+
+        val_share = sum(group_sizes[g] for g in val) / total
+        test_share = sum(group_sizes[g] for g in test) / total
+        if not (val_frac[0] <= val_share <= val_frac[1] and test_frac[0] <= test_share <= test_frac[1]):
+            continue
+        if set().union(*(group_classes[g] for g in train)) != all_classes:
+            continue
+
+        val_cov = len(set().union(*(group_classes[g] for g in val)))
+        test_cov = len(set().union(*(group_classes[g] for g in test)))
+        size_error = abs(val_share - 0.15) + abs(test_share - 0.15)
+        key = (min(val_cov, test_cov), val_cov + test_cov, -size_error)
+        if best_key is None or key > best_key:
+            best_key, best = key, (set(train), set(val))
+
+    if best is None:
+        raise RuntimeError("No valid split found: train could not cover every class.")
+    return best
+
+
 def create_splits(seed: int = 42):
     os.makedirs(SPLITS_DIR, exist_ok=True)
 
@@ -102,17 +148,7 @@ def create_splits(seed: int = 42):
     df["group_id"] = group_photos_by_physical_card(df)
     df = df.drop(columns=["card_id"])
 
-    # Group-level shuffle (70% train, 15% val, 15% test)
-    groups = sorted(df["group_id"].unique())
-    rng = random.Random(seed)
-    rng.shuffle(groups)
-
-    n = len(groups)
-    n_train = int(0.70 * n)
-    n_val = int(0.15 * n)
-
-    train_groups = set(groups[:n_train])
-    val_groups = set(groups[n_train:n_train + n_val])
+    train_groups, val_groups = choose_group_split(df, seed)
 
     def assign_split(g):
         if g in train_groups:

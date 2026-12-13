@@ -1,0 +1,56 @@
+card,split,symbols,photos
+1,train,"anchor, apple, bird, car, carrot, dolphin, igloo, lightbulb",20261202_175223 (single)
+2,train,"anchor, babybottle, candle, eye, heart, lightning, spiderweb, sunglasses",IMG_2170 B
+3,train,"anchor, cat, clown, dinosaur, fire, lips, scissors, trebleclef",20261202_175114 (single)
+4,train,"anchor, cheese, dog, flower, icecube, ladybug, snowflake, spider","IMG_2189 B, IMG_2190 A"
+5,train,"anchor, compassrose, gingerbreadman, leaf, questionmark, stopsign, sun, tree","IMG_2176 A, IMG_2178 B"
+6,train,"apple, babybottle, basketball, compassrose, flower, trebleclef, water, zebra",IMG_2187 A
+7,train,"apple, candle, cap, fire, hand, key, questionmark, snowflake","IMG_2187 B, IMG_2190 B"
+8,train,"apple, cheese, clown, fourleafclover, gingerbreadman, heart, moon, snowman",IMG_2174 B
+9,train,"apple, clock, lips, skull, spider, spiderweb, stopsign, tortoise",20261202_175300 (single)
+10,train,"apple, exclamationpoint, eye, ghost, ladybug, leaf, pencil, scissors","IMG_2181 B, IMG_2186 B"
+11,train,"babybottle, cactus, cat, key, leaf, lightbulb, snowman, spider",IMG_2172 B
+12,train,"babybottle, cap, car, icecube, moon, scissors, skull, sun",IMG_2177 B
+13,train,"babybottle, cheese, exclamationpoint, hand, igloo, knight, lips, tree",20261202_175119 (single)
+14,train,"basketball, cap, cheese, dinosaur, dolphin, leaf, sunglasses, tortoise",IMG_2175 A
+15,train,"basketball, car, clown, key, knight, ladybug, lightning, stopsign",IMG_2170 A
+16,train,"basketball, carrot, eye, greensplats, lips, snowflake, snowman, sun",20261202_175515 (single)
+17,train,"basketball, dog, fire, ghost, lightbulb, moon, spiderweb, tree","IMG_2176 B, IMG_2178 A"
+18,train,"bird, cactus, ladybug, lips, moon, questionmark, sunglasses, zebra",IMG_2177 A
+19,train,"bird, cheese, key, lock, pencil, spiderweb, sun, trebleclef",IMG_2174 A
+20,train,"bird, compassrose, dog, hand, lightning, scissors, snowman, tortoise",IMG_2181 A
+21,train,"cactus, candle, clown, flower, ghost, igloo, sun, tortoise",20261202_175047 (single)
+22,train,"cactus, cap, carrot, dog, exclamationpoint, heart, stopsign, trebleclef",IMG_2172 A
+23,train,"car, cat, heart, pencil, snowflake, tortoise, tree, zebra",IMG_2189 A
+24,train,"car, dinosaur, exclamationpoint, flower, hammer, questionmark, snowman, spiderweb",20261202_175126 (single)
+25,train,"car, ghost, gingerbreadman, greensplats, hand, spider, sunglasses, trebleclef",IMG_2179 B
+26,train,"carrot, clown, dragon, hand, icecube, leaf, spiderweb, zebra",IMG_2179 A
+27,train,"cat, dolphin, eye, flower, hand, lock, moon, stopsign",IMG_2167 B
+28,train,"compassrose, dolphin, ghost, hammer, heart, icecube, key, lips",20261202_175321 (single)
+29,train,"dinosaur, dog, eye, gingerbreadman, igloo, key, skull, zebra",IMG_2186 A
+30,train,"dolphin, exclamationpoint, fire, fourleafclover, lightning, spider, sun, zebra",IMG_2175 B
+31,train,"eye, fourleafclover, icecube, knight, lightbulb, questionmark, tortoise, trebleclef",20261202_175524 (single)
+32,train,"fire, icecube, igloo, pencil, snowman, stopsign, sunglasses, water",IMG_2167 A
+33,val,"anchor, cap, clock, ghost, knight, lock, snowman, zebra",IMG_2182 B
+34,val,"anchor, dragon, exclamationpoint, greensplats, key, moon, tortoise, water",IMG_2188 B
+35,val,"apple, cactus, dinosaur, greensplats, icecube, lightning, lock, tree",20261202_175520 (single)
+36,val,"babybottle, bird, dinosaur, dragon, fourleafclover, ghost, snowflake, stopsign",IMG_2183 B
+37,val,"babybottle, clock, clown, dog, dolphin, greensplats, pencil, questionmark",IMG_2185 B
+38,val,"basketball, bird, candle, cat, clock, exclamationpoint, gingerbreadman, icecube",IMG_2183 A
+39,val,"basketball, dragon, heart, igloo, lock, questionmark, scissors, spider","IMG_2184 A, IMG_2185 A"
+40,val,"cactus, car, cheese, clock, compassrose, dragon, eye, fire",IMG_2182 A
+41,val,"cap, cat, compassrose, fourleafclover, greensplats, igloo, ladybug, spiderweb",20261202_175537 (single)
+42,val,"cap, dragon, flower, gingerbreadman, lightbulb, lightning, lips, pencil",IMG_2184 B
+43,val,"carrot, clock, flower, fourleafclover, key, scissors, sunglasses, tree",IMG_2188 A
+44,test,"anchor, basketball, cactus, fourleafclover, hammer, hand, pencil, skull",IMG_2171 A
+45,test,"apple, cat, dog, dragon, hammer, knight, sun, sunglasses",IMG_2168 A
+46,test,"babybottle, carrot, fire, gingerbreadman, hammer, ladybug, lock, tortoise",IMG_2166 B
+47,test,"bird, cap, clown, eye, hammer, spider, tree, water",IMG_2171 B
+48,test,"bird, fire, flower, greensplats, heart, knight, leaf, skull",20261202_175311 (single)
+49,test,"cactus, dolphin, gingerbreadman, knight, scissors, snowflake, spiderweb, water",IMG_2173 B
+50,test,"candle, car, dog, fourleafclover, leaf, lips, lock, water",IMG_2180 A
+51,test,"candle, cheese, greensplats, hammer, lightbulb, scissors, stopsign, zebra",20261202_175505 (single)
+52,test,"candle, dolphin, dragon, ladybug, skull, snowman, trebleclef, tree",IMG_2166 A
+53,test,"carrot, cat, cheese, ghost, lightning, questionmark, skull, water",IMG_2180 B
+54,test,"clock, dinosaur, hand, heart, ladybug, lightbulb, sun, water",IMG_2168 B
+55,test,"clown, compassrose, exclamationpoint, lightbulb, lock, skull, snowflake, sunglasses",IMG_2173 A

@@ -1,33 +1,36 @@
 {
   "dataset_name": "CSE 185 Spot-It Tier 1/2 Custom Lab Dataset",
+  "raw_photos": 37,
   "raw_pair_photos": 24,
-  "total_labeled_icon_crops": 384,
+  "raw_single_card_photos": 13,
+  "card_images": 61,
+  "total_labeled_icon_crops": 488,
   "total_target_classes": 57,
   "classes_present": 57,
   "missing_classes_zero_count": [],
   "low_count_classes_1_to_2": [],
   "splits": {
     "train": {
-      "crops": 224,
-      "photo_groups": 13,
+      "crops": 296,
+      "photo_groups": 19,
       "unique_classes": 57
     },
     "val": {
-      "crops": 48,
-      "photo_groups": 2,
-      "unique_classes": 31
+      "crops": 96,
+      "photo_groups": 6,
+      "unique_classes": 51
     },
     "test": {
-      "crops": 112,
-      "photo_groups": 4,
-      "unique_classes": 45
+      "crops": 96,
+      "photo_groups": 7,
+      "unique_classes": 53
     }
   },
   "class_frequency": {
-    "min_present": 3,
-    "max": 10,
-    "mean": 6.74,
-    "median": 7.0
+    "min_present": 7,
+    "max": 11,
+    "mean": 8.56,
+    "median": 9.0
   },
   "preprocessing": {
     "card_segmentation": "HSV white mask (saturation < 60, value > 120) to separate white cards from the light wood table + hole filling + distance-transform peaks for each card's center and radius (separates cards that touch)",
@@ -44,7 +47,7 @@
       0.225
     ]
   },
-  "split_strategy": "70/15/15 split over photo groups; photos that show the same physical card (identical 8-symbol set) are merged into one group via union-find",
+  "split_strategy": "Whole photo groups assigned to train/val/test; photos that show the same physical card (identical 8-symbol set) are merged into one group via union-find. Among 200k seeded random group assignments with train covering all classes and val/test each 12-20% of crops, the one maximizing val/test class coverage is kept",
   "merged_photo_groups": [
     "GROUP_2176_2178",
     "GROUP_2181_2186",

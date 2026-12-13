@@ -114,9 +114,20 @@ def build_visuals_and_docs():
         " + ".join(f"`IMG_{n}`" for n in g.split("_")[1:]) for g in merged_groups
     )
 
+    # Photos hold either a pair of cards or a single card; count each kind.
+    card_ids = df["filepath"].str.extract(r"([^/]+_c\d)_i\d+\.png$")[0]
+    photo_of_card = card_ids.str.rsplit("_", n=1).str[0]
+    cards_per_photo = card_ids.groupby(photo_of_card).nunique()
+    n_pair_photos = int((cards_per_photo == 2).sum())
+    n_single_photos = int((cards_per_photo == 1).sum())
+    n_cards = int(card_ids.nunique())
+
     summary = {
         "dataset_name": "CSE 185 Spot-It Tier 1/2 Custom Lab Dataset",
-        "raw_pair_photos": int(df["source_photo"].nunique()),
+        "raw_photos": int(df["source_photo"].nunique()),
+        "raw_pair_photos": n_pair_photos,
+        "raw_single_card_photos": n_single_photos,
+        "card_images": n_cards,
         "total_labeled_icon_crops": int(len(df)),
         "total_target_classes": len(all_classes),
         "classes_present": int((total_per_class > 0).sum()),
@@ -152,8 +163,10 @@ def build_visuals_and_docs():
             "normalization_std": IMAGENET_STD,
         },
         "split_strategy": (
-            "70/15/15 split over photo groups; photos that show the same physical card "
-            "(identical 8-symbol set) are merged into one group via union-find"
+            "Whole photo groups assigned to train/val/test; photos that show the same physical "
+            "card (identical 8-symbol set) are merged into one group via union-find. Among "
+            "200k seeded random group assignments with train covering all classes and val/test "
+            "each 12-20% of crops, the one maximizing val/test class coverage is kept"
         ),
         "merged_photo_groups": merged_groups,
     }
@@ -165,13 +178,13 @@ def build_visuals_and_docs():
     readme_text = f"""# Spot-It Dataset Documentation (Member 1: Data Preparation)
 
 ## Overview
-- **Source Data:** {summary['raw_pair_photos']} raw two-card photos collected in lab (`01_raw_pairs/`) with pair-level ground truth (`ground_truth.csv`).
-- **Cleaned Cards:** 48 isolated circular cards (`02_cleaned_cards/`) segmented with an HSV white mask (low saturation, high value), which separates the white cards from the light wood table where a brightness threshold cannot. Each card's center and radius come from the peak of a distance transform, which still separates cards that touch.
+- **Source Data:** {summary['raw_photos']} raw photos collected in lab (`01_raw_pairs/`): {n_pair_photos} two-card photos with pair-level ground truth (`ground_truth.csv`), plus {n_single_photos} single-card photos that add the remaining cards of the deck. All 55 physical cards of the deck are covered, and every pair of cards was checked to share exactly one labeled symbol, which validates the labels.
+- **Cleaned Cards:** {n_cards} isolated circular cards (`02_cleaned_cards/`) segmented with an HSV white mask (low saturation, high value), which separates the white cards from the light wood table where a brightness threshold cannot. Each card's center and radius come from the peak of a distance transform, which still separates cards that touch.
 - **Icon Detection:** Pixels clearly darker than a smoothed local estimate of the card background, or clearly colorful, are marked as icon; this handles uneven lighting across the card. An inner-disk mask removes the card-edge shadow, and dilation keeps multi-part icons (e.g. `?`, `!`) together.
 - **Extracted Icon Crops:** {summary['total_labeled_icon_crops']} aspect-preserved, square-padded `224x224` RGB crops sorted across {summary['classes_present']}/{summary['total_target_classes']} Tier 1/2 classes (`03_icon_crops_by_class/`).
 
 ## Leakage-Free Split Summary (`04_splits/`)
-Splits are made over photo groups (70/15/15), so all crops from one photo stay in one split. Some physical cards were photographed more than once; since every Spot It card has a unique set of 8 symbols, photos whose cards share an identical symbol set are merged into one group (union-find), so the same physical card never appears in two splits. Merged groups: {merged_groups_text}.
+Splits assign whole photo groups, so all crops from one photo stay in one split. With only {df['group_id'].nunique()} groups, a single random shuffle left validation with few classes, so the split is chosen by searching seeded random group assignments: train must contain every class, val and test must each hold 12–20% of the crops, and the assignment with the most classes in val and test is kept. Some physical cards were photographed more than once; since every Spot It card has a unique set of 8 symbols, photos whose cards share an identical symbol set are merged into one group (union-find), so the same physical card never appears in two splits. Merged groups: {merged_groups_text}.
 - **Train (`train.csv`):** {summary['splits']['train']['crops']} crops ({summary['splits']['train']['photo_groups']} photo groups, {summary['splits']['train']['unique_classes']} classes)
 - **Validation (`val.csv`):** {summary['splits']['val']['crops']} crops ({summary['splits']['val']['photo_groups']} photo groups, {summary['splits']['val']['unique_classes']} classes)
 - **Test (`test.csv`):** {summary['splits']['test']['crops']} crops ({summary['splits']['test']['photo_groups']} photo groups, {summary['splits']['test']['unique_classes']} classes)
