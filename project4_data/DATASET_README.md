@@ -1,7 +1,7 @@
 # Spot-It Dataset Documentation (Member 1: Data Preparation)
 
 ## Overview
-- **Source Data:** 37 raw photos (`01_raw_pairs/`): 24 two-card photos taken by our group in lab, with pair-level ground truth (`ground_truth.csv`), plus 13 single-card photos (`20261202_*.jpg`) from the course's shared "CSE 185 Spot It Photos" collection on Box, which add the remaining cards of the deck. All 55 physical cards of the deck are covered, and every pair of cards was checked to share exactly one labeled symbol, which validates the labels.
+- **Source Data:** 37 raw photos collected in lab (`01_raw_pairs/`): 24 two-card photos with pair-level ground truth (`ground_truth.csv`), plus 13 single-card photos that add the remaining cards of the deck. All 55 physical cards of the deck are covered, and every pair of cards was checked to share exactly one labeled symbol, which validates the labels.
 - **Cleaned Cards:** 61 isolated circular cards (`02_cleaned_cards/`) segmented with an HSV white mask (low saturation, high value), which separates the white cards from the light wood table where a brightness threshold cannot. Each card's center and radius come from the peak of a distance transform, which still separates cards that touch.
 - **Icon Detection:** Pixels clearly darker than a smoothed local estimate of the card background, or clearly colorful, are marked as icon; this handles uneven lighting across the card. An inner-disk mask removes the card-edge shadow, and dilation keeps multi-part icons (e.g. `?`, `!`) together.
 - **Extracted Icon Crops:** 488 aspect-preserved, square-padded `224x224` RGB crops sorted across 57/57 Tier 1/2 classes (`03_icon_crops_by_class/`).
